@@ -21,7 +21,7 @@ Download `Breathe.apk` from the [latest release](../../releases/latest) and open
 
 ### Auto update
 
-The app checks this repo's latest GitHub Release at most once a day. If a newer version is out, a banner offers the new APK. Download it and open it to install over the old version, and your settings are kept. To publish an update:
+The app checks this repo's latest GitHub Release every time it opens. If a newer version is out, a banner offers the new APK. Download it and open it to install over the old version, and your settings are kept. To publish an update:
 
 1. Raise the version in `www/js/app.js` (`APP_VERSION`) and in `android/app/build.gradle` (`versionName`, plus `versionCode`).
 2. Build the APK.

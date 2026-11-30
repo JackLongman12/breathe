@@ -10,7 +10,7 @@ const fmt = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}
 const num = d => String(Math.round(d * 100) / 100);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ease = t => 0.5 - Math.cos(Math.PI * t) / 2;
-const APP_VERSION = '1.0.0';               // keep in sync with android/app/build.gradle versionName
+const APP_VERSION = '1.0.1';               // keep in sync with android/app/build.gradle versionName
 const REPO = 'JackLongman12/breathe';      // GitHub repo that publishes releases
 
 // Local preferences only (stored on this device; nothing leaves it)
@@ -257,10 +257,10 @@ $('#openSettings').addEventListener('click', () => {
       ${Voice.list.map(v => `<option value="${esc(v.name)}" ${v.name === S.voiceName ? 'selected' : ''}>${esc(v.name)} · ${esc(v.lang)}</option>`).join('')}</select></div>` : ''}
     <div class="field" style="display:block"><span>Volume</span><input type="range" id="vol" min="0" max="1" step="0.05" value="${S.volume}" aria-label="Volume"></div>
     <div class="field"><span>Test</span><span><button class="btn ghost" id="tIn">Inhale</button> <button class="btn ghost" id="tOut">Exhale</button> <button class="btn ghost" id="tBell">Bell</button></span></div>
-    ${NATIVE ? `<div class="field"><span>Version ${APP_VERSION}<br><small class="muted" id="updNote">Updates are checked automatically</small></span><button class="btn ghost" id="updCheck">Check now</button></div>` : ''}
+    ${NATIVE ? `<div class="field"><span>Version ${APP_VERSION}<br><small class="muted" id="updNote">Checked every time the app opens</small></span><button class="btn ghost" id="updCheck">Check now</button></div>` : ''}
     <p class="muted" style="margin-top:16px">Free and open. No account, no ads, no tracking. Recordings come from Wikimedia Commons and are in the public domain.</p>`, root => {
     const uc = $('#updCheck', root);
-    if (uc) uc.onclick = async () => { $('#updNote', root).textContent = 'Checking…'; const r = await Updater.check(true); $('#updNote', root).textContent = r === 'new' ? 'Update available, see the banner' : r === 'latest' ? 'You have the latest version' : 'Could not reach GitHub'; };
+    if (uc) uc.onclick = async () => { $('#updNote', root).textContent = 'Checking…'; const r = await Updater.check(); $('#updNote', root).textContent = r === 'new' ? 'Update available, see the banner' : r === 'latest' ? 'You have the latest version' : 'Could not reach GitHub'; };
     $$('input[type=checkbox]', root).forEach(i => i.addEventListener('change', () => { S[i.dataset.k] = i.checked; store.set('settings', S); }));
     $('#vol', root).addEventListener('input', e => { S.volume = +e.target.value; store.set('settings', S); });
     const vs = $('#voiceSel', root);
@@ -504,21 +504,20 @@ $('#whStart').addEventListener('click', startWimHof);
 const Updater = {
   api: `https://api.github.com/repos/${REPO}/releases/latest`,
   newer(a, b) { const pa = a.split('.').map(Number), pb = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0); } return false; },
-  async check(force) {
-    if (!NATIVE) return 'skip';
-    const last = +store.get('updcheck', { t: 0 }).t;
-    if (!force && Date.now() - last < 864e5) return 'skip';  // at most once a day
+  busy: false,
+  async check() {
+    if (!NATIVE || this.busy) return 'skip';
+    this.busy = true;
     try {
       const res = await fetch(this.api, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
       if (!res.ok) return 'error';
       const rel = await res.json();
-      store.set('updcheck', { t: Date.now() });
       const ver = String(rel.tag_name || '').replace(/^v/, '');
       const apk = (rel.assets || []).find(a => /\.apk$/i.test(a.name));
       if (!ver || !apk || !this.newer(ver, APP_VERSION)) return 'latest';
       this.banner(ver, apk.browser_download_url, rel.html_url);
       return 'new';
-    } catch { return 'error'; }
+    } catch { return 'error'; } finally { this.busy = false; }
   },
   banner(ver, url, page) {
     if ($('#updBanner')) return;
@@ -533,7 +532,9 @@ const Updater = {
 
 /* ───────────── init ───────────── */
 Sound.init(); Voice.init();
-setTimeout(() => Updater.check(false), 2500);
+// Check for updates every time the app is opened or brought back to the foreground (not mid-session)
+Updater.check();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !Runner.active) Updater.check(); });
 renderLibrary(); renderWHControls();
 if (!NATIVE && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
