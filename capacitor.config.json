@@ -1,0 +1,6 @@
+{
+  "appId": "app.breathe.free",
+  "appName": "Breathe",
+  "webDir": "www",
+  "android": { "backgroundColor": "#0a0f1e" }
+}

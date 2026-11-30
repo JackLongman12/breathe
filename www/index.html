@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0f1e">
+<title>Breathe</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-view="breathe" role="tab">Breathe</button>
+      <button class="tab" data-view="wimhof" role="tab">Wim Hof</button>
+    </nav>
+    <button class="icon-btn" id="openSettings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+    </button>
+  </header>
+
+  <!-- ───────── BREATHE ───────── -->
+  <section class="view active" id="view-breathe">
+    <div class="chips" id="cats"></div>
+    <div class="list" id="patternList"></div>
+  </section>
+
+  <!-- ───────── WIM HOF ───────── -->
+  <section class="view" id="view-wimhof">
+    <div class="card wh-start">
+      <h2>Guided session</h2>
+      <p class="muted">Power breaths → exhale hold → recovery breath. Your hold times are shown at the end.</p>
+      <div class="field"><span>Rounds</span><div class="stepper" data-key="rounds" data-min="1" data-max="8" data-step="1"><button>−</button><output></output><button>+</button></div></div>
+      <div class="field"><span>Breaths per round</span><div class="stepper" data-key="breaths" data-min="15" data-max="60" data-step="5"><button>−</button><output></output><button>+</button></div></div>
+      <div class="field"><span>Pace</span><div class="seg" data-key="pace"><button data-v="slow">Slow</button><button data-v="medium">Medium</button><button data-v="fast">Fast</button></div></div>
+      <div class="field"><span>Recovery hold</span><div class="stepper" data-key="recovery" data-min="10" data-max="30" data-step="5" data-unit="s"><button>−</button><output></output><button>+</button></div></div>
+      <button class="btn primary big" id="whStart">Start session</button>
+      <p class="warn-line">⚠ Sit or lie down. Never practise in water, while driving, or standing.</p>
+    </div>
+
+    <h2 class="section-title">The complete guide</h2>
+    <div class="guide">
+      <details open>
+        <summary>What it is</summary>
+        <p>The Wim Hof Method is a breathing practice made famous by the Dutch extreme athlete Wim Hof, nicknamed “The Iceman”. It rests on three pillars:</p>
+        <ul>
+          <li><b>Breathing.</b> Rounds of deep, rhythmic breathing followed by a relaxed breath hold.</li>
+          <li><b>Cold.</b> Gradual, controlled exposure to cold water or air.</li>
+          <li><b>Commitment.</b> Steady focus and daily consistency.</li>
+        </ul>
+        <p>A typical session is 3–4 rounds and takes about 15–20 minutes. This app has no connection to the official Wim Hof Method organisation.</p>
+      </details>
+
+      <details>
+        <summary>⚠ Safety first</summary>
+        <ul>
+          <li><b>Never</b> practise in or near water. That includes the bath, the pool and the sea. You can lose consciousness without warning during a breath hold, and in water that can be fatal.</li>
+          <li>Never practise while driving, standing, or anywhere a fall could hurt you. Sit or lie down.</li>
+          <li>Talk to a doctor first if you are pregnant or have epilepsy, heart disease, high blood pressure, a history of stroke, or a panic disorder.</li>
+          <li>Tingling and light-headedness are normal. Fainting is not. If you feel faint, stop and breathe normally.</li>
+          <li>It is not a competition. Never force a breath hold.</li>
+          <li>Practise on an empty stomach.</li>
+        </ul>
+      </details>
+
+      <details>
+        <summary>Before you start</summary>
+        <ul>
+          <li><b>When:</b> the morning is ideal, before breakfast. The practice is energising, so avoid it right before bed.</li>
+          <li><b>Where:</b> somewhere quiet, sitting or lying down, with loose clothing that doesn’t press on your belly or chest.</li>
+          <li><b>How:</b> breathe through your nose, or your mouth if your nose feels blocked. There should be no strain anywhere.</li>
+        </ul>
+      </details>
+
+      <details>
+        <summary>Step 1 · Power breaths (30–40)</summary>
+        <p>Breathe in <b>fully</b>, filling the belly first, then the chest, then all the way up. Then <b>let go</b>: the exhale is passive and relaxed, never forced out. Don’t empty your lungs completely.</p>
+        <p>Keep a steady rhythm, like waves rolling in and out. Inhale all the way in, exhale without effort. Do 30 breaths in most sessions, or up to 40 once you’re used to it.</p>
+      </details>
+
+      <details>
+        <summary>Step 2 · The breath hold (retention)</summary>
+        <p>After the last power breath, breathe out to a relaxed, natural point and <b>hold with empty lungs</b>. Don’t squeeze the last bit of air out.</p>
+        <p>Relax your whole body and just notice what you feel. Keep holding until you feel a strong urge to breathe, such as gasping or contractions in your diaphragm. Then go to step 3. Don’t push past that point.</p>
+      </details>
+
+      <details>
+        <summary>Step 3 · Recovery breath</summary>
+        <p>Take one big breath in and <b>hold it for about 15 seconds</b>. Some people gently squeeze the chest and push the pressure up toward the head. Then let go. That is one round.</p>
+        <p>Repeat for 3–4 rounds. When you finish, rest and breathe normally for a minute. Notice how you feel.</p>
+      </details>
+
+      <details>
+        <summary>What you might feel</summary>
+        <ul>
+          <li>Tingling in the hands, feet or face, and feeling light-headed or “buzzing”.</li>
+          <li>Warmth, coolness, or colours and light behind your closed eyes.</li>
+          <li>Tight or curled hands. This happens when CO₂ drops, and it’s harmless. Breathe more gently next round.</li>
+          <li>A strong emotional release. This is common, so let it pass.</li>
+          <li>Holds that get longer with each round. This is normal.</li>
+        </ul>
+      </details>
+
+      <details>
+        <summary>Why the holds get so long</summary>
+        <p>The power breaths blow off carbon dioxide (CO₂). Your urge to breathe is triggered mainly by <b>rising CO₂</b>, not by low oxygen. With less CO₂ in your blood, that urge comes much later.</p>
+        <p>Oxygen is <i>not</i> topped up much, because your blood is already almost fully saturated. During the hold, blood oxygen can drop quite low. That is exactly why you must never do this in water or while driving.</p>
+      </details>
+
+      <details>
+        <summary>The science (so far)</summary>
+        <p>The best-known study was published in <i>PNAS</i> in 2014 (Kox et al.). Volunteers trained in the method were injected with a bacterial toxin. Compared with untrained volunteers, they had fewer flu-like symptoms, much higher adrenaline, and a stronger anti-inflammatory response.</p>
+        <p>The breathing briefly raises adrenaline and makes the blood more alkaline. Practitioners often report more energy, better stress resilience and better tolerance of cold. The research is still young and the studies are small. Treat it as a practice to explore, not as medical treatment.</p>
+      </details>
+
+      <details>
+        <summary>4-week plan</summary>
+        <ol>
+          <li><b>Week 1:</b> 3 rounds of 30 breaths every morning. Finish your shower with 15–30 s of cold water.</li>
+          <li><b>Week 2:</b> 3 rounds of 30–40 breaths. Finish with 30–60 s of cold.</li>
+          <li><b>Week 3:</b> 4 rounds. Finish with 1–2 min of cold, and try starting the shower cold.</li>
+          <li><b>Week 4:</b> 4 rounds, plus 2–3 min of cold. Try a short cold bath if you like, but <b>not alone</b> and <b>never right after the breathing</b>.</li>
+        </ol>
+      </details>
+
+      <details>
+        <summary>Cold exposure guide</summary>
+        <ul>
+          <li>Start with a warm shower and end cold. Add a little more time each week.</li>
+          <li>When the cold hits, slow your breathing down and lengthen the exhale. Don’t let the gasp take over.</li>
+          <li>Relax your shoulders and jaw, and stay present with the sensation.</li>
+          <li>For baths and open water, start with 1–2 minutes at most and have someone with you. Leave at the first sign of shivering you can’t control, confusion or clumsiness.</li>
+          <li>Afterwards, warm up naturally by moving (squats, a walk). Your core temperature can keep falling for a few minutes after you get out (“afterdrop”).</li>
+          <li><b>Never combine the breathing and cold water at the same time.</b></li>
+        </ul>
+      </details>
+
+      <details>
+        <summary>Commitment &amp; mindset</summary>
+        <p>The third pillar is commitment. A short session every day does more than a long one now and then. Do it at the same time each day, notice how your energy and mood change, and focus on your own progress rather than anyone else’s numbers.</p>
+      </details>
+
+      <details>
+        <summary>Variations</summary>
+        <ul>
+          <li><b>Push-up hold:</b> during the empty-lung hold, do slow push-ups. Many people can do more than usual. Do this on the floor only.</li>
+          <li><b>Slow pace:</b> deeper and slower power breaths feel gentler and work well for beginners.</li>
+          <li><b>More breaths:</b> 40 breaths per round makes the hold more intense.</li>
+          <li><b>Nose only:</b> a calmer, more controlled version.</li>
+        </ul>
+      </details>
+
+      <details>
+        <summary>Common mistakes</summary>
+        <ul>
+          <li>Forcing the exhale. Just let go.</li>
+          <li>Breathing too shallow. Each inhale should be full.</li>
+          <li>Forcing or straining in the breath hold.</li>
+          <li>Tensing the shoulders, jaw or hands.</li>
+          <li>Practising right after a meal.</li>
+          <li>Comparing your hold times with other people’s.</li>
+        </ul>
+      </details>
+
+      <details>
+        <summary>FAQ</summary>
+        <p><b>How long should I hold?</b> As long as feels comfortable. Anywhere from 30 seconds to 3+ minutes is normal, and the number doesn’t matter.</p>
+        <p><b>Nose or mouth?</b> Either one. Use your mouth if your nose feels restricted.</p>
+        <p><b>How often?</b> Once a day is plenty.</p>
+        <p><b>Can I do it before sleep?</b> It’s usually too energising for that. Try 4-7-8 or Sleep Descent in the Breathe tab instead.</p>
+      </details>
+    </div>
+  </section>
+</div>
+
+<!-- Bottom sheet (pattern details / custom / settings) -->
+<div class="sheet-wrap" id="sheetWrap" hidden>
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+</div>
+
+<!-- Session -->
+<div class="session" id="session" hidden>
+  <div class="s-top">
+    <button class="icon-btn" id="sClose" aria-label="End session">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <div class="s-title" id="sTitle"></div>
+    <div class="s-time" id="sTime"></div>
+  </div>
+  <div class="stage" id="stage">
+    <svg class="ring" viewBox="0 0 300 300" aria-hidden="true">
+      <circle class="ring-track" cx="150" cy="150" r="140"/>
+      <g id="ringSegs"></g>
+      <circle class="ring-prog" id="ringProg" cx="150" cy="150" r="140"/>
+      <circle class="ring-dot" id="ringDot" r="6" cx="150" cy="10"/>
+    </svg>
+    <div class="orb" id="orb"></div>
+    <div class="stage-text">
+      <div class="s-phase" id="sPhase"></div>
+      <div class="s-count" id="sCount"></div>
+      <div class="s-note" id="sNote"></div>
+    </div>
+  </div>
+  <div class="s-info" id="sInfo"></div>
+  <div class="s-controls">
+    <button class="btn ghost" id="sPause">Pause</button>
+    <button class="btn primary" id="sAction" hidden></button>
+  </div>
+  <div class="summary" id="summary" hidden></div>
+</div>
+
+<script src="js/patterns.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
