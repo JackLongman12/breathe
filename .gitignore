@@ -9,3 +9,4 @@ android/capacitor-cordova-android-plugins/
 *.apk
 .claude/settings.local.json
 build.log
+dist/

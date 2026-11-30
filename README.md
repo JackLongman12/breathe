@@ -19,15 +19,20 @@ A free, minimal breathing app. No accounts, no ads, no tracking, no subscription
 
 Download `Breathe.apk` from the [latest release](../../releases/latest) and open it on your phone. You may need to allow installs from your browser or file manager.
 
-### Auto update
+### Updates (in the app)
 
-The app checks this repo's latest GitHub Release every time it opens. If a newer version is out, a banner offers the new APK. Download it and open it to install over the old version, and your settings are kept. To publish an update:
+Every time the app opens it reads `update.json` from the latest GitHub Release. Nothing about you is sent.
 
-1. Raise the version in `www/js/app.js` (`APP_VERSION`) and in `android/app/build.gradle` (`versionName`, plus `versionCode`).
-2. Build the APK.
-3. Create a release tagged `vX.Y.Z` with the APK attached.
+- **Most updates** change only the app's web files. They download in the background, are checked against a SHA-256 hash, and take effect the next time you open the app (or straight away if you tap *Restart*). If a new version fails to start twice in a row, the app goes back to the previous one.
+- **Updates that change native code** download the APK inside the app and open Android's installer. Android always asks for one tap to install, and the first time it asks you to allow Breathe to install updates.
 
-Updates must be signed with the same key as the installed app.
+To publish a release:
+
+1. Bump `APP_VERSION` in `www/js/app.js`.
+2. If you changed native code (Java, plugins, AndroidManifest), also bump `versionCode` and `versionName` in `android/app/build.gradle`.
+3. Run `npm run release`. Set `RELEASE_NOTES` first if you want custom notes.
+
+APK updates must be signed with the same key as the installed app, so build releases on the same machine.
 
 ## Run in a browser
 

@@ -6,7 +6,8 @@
   "scripts": {
     "serve": "python -m http.server 5173 -d www",
     "sync": "cap sync android",
-    "apk": "cap sync android && cd android && gradlew assembleDebug"
+    "apk": "cap sync android && cd android && gradlew assembleDebug",
+    "release": "python scripts/release.py"
   },
   "license": "MIT",
   "dependencies": {

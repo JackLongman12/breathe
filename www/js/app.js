@@ -10,7 +10,7 @@ const fmt = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}
 const num = d => String(Math.round(d * 100) / 100);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ease = t => 0.5 - Math.cos(Math.PI * t) / 2;
-const APP_VERSION = '1.1.0';               // keep in sync with android/app/build.gradle versionName
+const APP_VERSION = '1.2.0';               // keep in sync with android/app/build.gradle versionName
 const REPO = 'JackLongman12/breathe';      // GitHub repo that publishes releases
 
 // Local preferences only (stored on this device; nothing leaves it)
@@ -179,6 +179,43 @@ function openSheet(html, bind) { sheet.innerHTML = html; sheetWrap.hidden = fals
 function closeSheet() { sheetWrap.hidden = true; sheet.innerHTML = ''; document.documentElement.classList.remove('locked'); }
 sheetWrap.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(); });
 
+// Swipe down to dismiss: drag the sheet when it is scrolled to the top (or from its handle).
+(() => {
+  let startY = 0, startT = 0, dy = 0, dragging = false, tracking = false;
+  const backdrop = $('.sheet-backdrop', sheetWrap);
+  const set = (y, anim) => {
+    sheet.style.transition = anim ? 'transform .22s ease' : 'none';
+    sheet.style.transform = y ? `translateY(${y}px)` : '';
+    backdrop.style.transition = anim ? 'opacity .22s ease' : 'none';
+    backdrop.style.opacity = y ? String(Math.max(0, 1 - y / (sheet.offsetHeight || 1))) : '';
+  };
+  sheet.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || e.target.closest('input[type=range], select')) return;
+    tracking = sheet.scrollTop <= 0 || e.touches[0].clientY - sheet.getBoundingClientRect().top < 36;
+    dragging = false; dy = 0; startY = e.touches[0].clientY; startT = Date.now();
+  }, { passive: true });
+  sheet.addEventListener('touchmove', e => {
+    if (!tracking) return;
+    dy = e.touches[0].clientY - startY;
+    if (!dragging && dy > 6) dragging = true;
+    if (!dragging) return;
+    if (dy < 0) { set(0); return; }
+    e.preventDefault();
+    set(dy);
+  }, { passive: false });
+  const end = () => {
+    if (!dragging) { tracking = false; return; }
+    const fast = dy / Math.max(1, Date.now() - startT) > 0.6;
+    if (dy > 110 || (fast && dy > 40)) {
+      set(sheet.offsetHeight, true);
+      setTimeout(() => { closeSheet(); set(0); }, 220);
+    } else set(0, true);
+    dragging = tracking = false;
+  };
+  sheet.addEventListener('touchend', end);
+  sheet.addEventListener('touchcancel', end);
+})();
+
 function segHTML(key, opts, val) {
   return `<div class="seg" data-key="${key}">${opts.map(([v, l]) => `<button data-v="${v}" class="${String(v) === String(val) ? 'active' : ''}">${l}</button>`).join('')}</div>`;
 }
@@ -311,7 +348,7 @@ $('#openSettings').addEventListener('click', () => {
     ${NATIVE ? `<div class="field"><span>Version ${APP_VERSION}<br><small class="muted" id="updNote">Checked every time the app opens</small></span><button class="btn ghost" id="updCheck">Check now</button></div>` : ''}
     <p class="muted" style="margin-top:16px">Free and open. No account, no ads, no tracking. Recordings come from Wikimedia Commons and are in the public domain.</p>`, root => {
     const uc = $('#updCheck', root);
-    if (uc) uc.onclick = async () => { $('#updNote', root).textContent = 'Checking…'; const r = await Updater.check(); $('#updNote', root).textContent = r === 'new' ? 'Update available, see the banner' : r === 'latest' ? 'You have the latest version' : 'Could not reach GitHub'; };
+    if (uc) uc.onclick = async () => { $('#updNote', root).textContent = 'Checking…'; const r = await Updater.check(); $('#updNote', root).textContent = r === 'ready' ? 'Update downloaded, tap Restart' : r === 'native' ? 'Update available, tap Update' : r === 'latest' ? 'You have the latest version' : r === 'skip' ? 'Already checking…' : 'Could not reach GitHub'; };
     $$('input[type=checkbox]', root).forEach(i => i.addEventListener('change', () => { S[i.dataset.k] = i.checked; store.set('settings', S); }));
     $('#vol', root).addEventListener('input', e => { S.volume = +e.target.value; store.set('settings', S); });
     const vs = $('#voiceSel', root);
@@ -554,42 +591,68 @@ function startWimHof() {
   Runner.start('Wim Hof breathing', whGen(cfg, meta), meta);
 }
 
-/* ───────────── auto update (Android app) ─────────────
- * Reads the public "latest release" of the GitHub repo. Nothing about the user is sent.
- * If a newer version exists, a banner links to the new APK; Android installs it over this one.
+/* ───────────── in-app updates (Android app) ─────────────
+ * On every open the app reads update.json from the latest GitHub release (nothing about the
+ * user is sent) and updates itself:
+ *  • Most releases only change the app's web files: these download in the background, are
+ *    checked against a SHA-256 hash, and take effect the next time the app opens. No APK.
+ *  • Releases that need new native code: the APK downloads inside the app and Android's
+ *    installer opens (Android always asks for one tap to install a sideloaded update).
  */
+const UpdaterNative = NATIVE && Cap.Plugins && Cap.Plugins.Updater;
 const Updater = {
-  api: `https://api.github.com/repos/${REPO}/releases/latest`,
-  newer(a, b) { const pa = a.split('.').map(Number), pb = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0); } return false; },
+  manifest: `https://github.com/${REPO}/releases/latest/download/update.json`,
+  newer(a, b) { const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0); } return false; },
   busy: false,
   async check() {
-    if (!NATIVE || this.busy) return 'skip';
+    if (!UpdaterNative || this.busy) return 'skip';
     this.busy = true;
     try {
-      const res = await fetch(this.api, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
-      if (!res.ok) return 'error';
-      const rel = await res.json();
-      const ver = String(rel.tag_name || '').replace(/^v/, '');
-      const apk = (rel.assets || []).find(a => /\.apk$/i.test(a.name));
-      if (!ver || !apk || !this.newer(ver, APP_VERSION)) return 'latest';
-      this.banner(ver, apk.browser_download_url, rel.html_url);
-      return 'new';
+      const info = await UpdaterNative.info();
+      const m = JSON.parse((await UpdaterNative.fetchText({ url: this.manifest })).text);
+      if (m.apk && m.minNativeCode > info.versionCode && m.apk.versionCode > info.versionCode) { this.showNative(m); return 'native'; }
+      if (m.bundle && this.newer(m.version, APP_VERSION) && m.version !== info.bad) {
+        if (info.pending !== m.version) await UpdaterNative.applyBundle({ url: m.bundle.url, version: m.version, sha256: m.bundle.sha256 });
+        this.showReady(m.version);
+        return 'ready';
+      }
+      return 'latest';
     } catch { return 'error'; } finally { this.busy = false; }
   },
-  banner(ver, url, page) {
-    if ($('#updBanner')) return;
-    const b = document.createElement('div');
-    b.id = 'updBanner'; b.className = 'upd-banner';
-    b.innerHTML = `<span><b>Update ${esc(ver)} available</b><br><small>Download, then open the file to install.</small></span>
-      <a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">Download</a><button class="icon-btn" aria-label="Dismiss">✕</button>`;
-    $('button', b).onclick = () => b.remove();
-    document.body.appendChild(b);
+  banner(html) {
+    let b = $('#updBanner');
+    if (!b) { b = document.createElement('div'); b.id = 'updBanner'; b.className = 'upd-banner'; document.body.appendChild(b); }
+    b.innerHTML = html + '<button class="icon-btn" data-dismiss aria-label="Dismiss">✕</button>';
+    $('[data-dismiss]', b).onclick = () => b.remove();
+    return b;
+  },
+  showReady(ver) {
+    const b = this.banner(`<span><b>Breathe ${esc(ver)} is ready</b><br><small>It will be used next time you open the app.</small></span>
+      <button class="btn primary" data-go>Restart</button>`);
+    $('[data-go]', b).onclick = () => { if (!Runner.active) UpdaterNative.reloadNow().catch(() => {}); };
+  },
+  showNative(m) {
+    const b = this.banner(`<span><b>Breathe ${esc(m.apk.versionName || m.version)} available</b><br><small id="updMsg">This update installs a new version of the app.</small></span>
+      <button class="btn primary" data-go>Update</button>`);
+    const go = $('[data-go]', b), msg = $('#updMsg', b);
+    go.onclick = async () => {
+      go.disabled = true; go.textContent = '0%';
+      const sub = await UpdaterNative.addListener('progress', e => { go.textContent = e.pct + '%'; });
+      try {
+        const r = await UpdaterNative.installApk({ url: m.apk.url, sha256: m.apk.sha256 });
+        if (r.status === 'permission') msg.textContent = 'Allow Breathe to install updates, then tap Update again.';
+        else msg.textContent = 'Tap Install on the next screen.';
+      } catch { msg.textContent = 'Download failed. Check your connection and try again.'; }
+      sub.remove(); go.disabled = false; go.textContent = 'Update';
+    };
   }
 };
 
 /* ───────────── init ───────────── */
 Sound.init(); Voice.init();
-// Check for updates every time the app is opened or brought back to the foreground (not mid-session)
+// Tell the updater this version started fine (otherwise it rolls back), then check for updates
+// every time the app is opened or brought back to the foreground (never mid-session).
+if (UpdaterNative) UpdaterNative.ready({ version: APP_VERSION }).catch(() => {});
 Updater.check();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !Runner.active) Updater.check(); });
 renderLibrary();
