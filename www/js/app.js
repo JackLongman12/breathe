@@ -10,7 +10,7 @@ const fmt = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}
 const num = d => String(Math.round(d * 100) / 100);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ease = t => 0.5 - Math.cos(Math.PI * t) / 2;
-const APP_VERSION = '1.2.0';               // keep in sync with android/app/build.gradle versionName
+const APP_VERSION = '1.2.1';  // the app's version; bump every release (native versionCode only when native code changes)
 const REPO = 'JackLongman12/breathe';      // GitHub repo that publishes releases
 
 // Local preferences only (stored on this device; nothing leaves it)
@@ -641,7 +641,7 @@ const Updater = {
       try {
         const r = await UpdaterNative.installApk({ url: m.apk.url, sha256: m.apk.sha256 });
         if (r.status === 'permission') msg.textContent = 'Allow Breathe to install updates, then tap Update again.';
-        else msg.textContent = 'Tap Install on the next screen.';
+        else msg.textContent = 'Confirm the update on the next screen.';
       } catch { msg.textContent = 'Download failed. Check your connection and try again.'; }
       sub.remove(); go.disabled = false; go.textContent = 'Update';
     };
@@ -653,8 +653,9 @@ Sound.init(); Voice.init();
 // Tell the updater this version started fine (otherwise it rolls back), then check for updates
 // every time the app is opened or brought back to the foreground (never mid-session).
 if (UpdaterNative) UpdaterNative.ready({ version: APP_VERSION }).catch(() => {});
-Updater.check();
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !Runner.active) Updater.check(); });
+const autoCheck = async () => { if ((await Updater.check()) === 'error') setTimeout(() => Updater.check(), 15000); }; // retry once if the network wasn't ready
+autoCheck();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !Runner.active) autoCheck(); });
 renderLibrary();
 if (!NATIVE && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
