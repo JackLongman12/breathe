@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0f1e">
+<meta name="theme-color" content="#101113">
 <title>Breathe</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -12,26 +12,21 @@
 <body>
 <div id="app">
   <header class="top">
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-view="breathe" role="tab">Breathe</button>
-      <button class="tab" data-view="wimhof" role="tab">Wim Hof</button>
-    </nav>
+    <h1 class="brand">Breathe</h1>
     <button class="icon-btn" id="openSettings" aria-label="Settings">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
     </button>
   </header>
 
-  <!-- ───────── BREATHE ───────── -->
-  <section class="view active" id="view-breathe">
-    <div class="chips" id="cats"></div>
-    <div class="list" id="patternList"></div>
-  </section>
+  <div class="chips" id="cats"></div>
+  <div id="patternList"></div>
+</div>
 
-  <!-- ───────── WIM HOF ───────── -->
-  <section class="view" id="view-wimhof">
-    <div class="card wh-start">
-      <h2>Guided session</h2>
-      <p class="muted">Power breaths → exhale hold → recovery breath. Your hold times are shown at the end.</p>
+<!-- Wim Hof sheet content (session settings + complete guide) -->
+<template id="whTpl">
+  <h3>Wim Hof Method</h3><div class="sub">Power breaths · breath hold · recovery breath</div>
+    <div class="wh-start">
+      <p>Your hold times are shown at the end of the session.</p>
       <div class="field"><span>Rounds</span><div class="stepper" data-key="rounds" data-min="1" data-max="8" data-step="1"><button>−</button><output></output><button>+</button></div></div>
       <div class="field"><span>Breaths per round</span><div class="stepper" data-key="breaths" data-min="15" data-max="60" data-step="5"><button>−</button><output></output><button>+</button></div></div>
       <div class="field"><span>Pace</span><div class="seg" data-key="pace"><button data-v="slow">Slow</button><button data-v="medium">Medium</button><button data-v="fast">Fast</button></div></div>
@@ -40,7 +35,7 @@
       <p class="warn-line">⚠ Sit or lie down. Never practise in water, while driving, or standing.</p>
     </div>
 
-    <h2 class="section-title">The complete guide</h2>
+    <h4>The complete guide</h4>
     <div class="guide">
       <details open>
         <summary>What it is</summary>
@@ -169,11 +164,10 @@
         <p><b>How long should I hold?</b> As long as feels comfortable. Anywhere from 30 seconds to 3+ minutes is normal, and the number doesn’t matter.</p>
         <p><b>Nose or mouth?</b> Either one. Use your mouth if your nose feels restricted.</p>
         <p><b>How often?</b> Once a day is plenty.</p>
-        <p><b>Can I do it before sleep?</b> It’s usually too energising for that. Try 4-7-8 or Sleep Descent in the Breathe tab instead.</p>
+        <p><b>Can I do it before sleep?</b> It’s usually too energising for that. Try 4-7-8 or Sleep Descent instead.</p>
       </details>
     </div>
-  </section>
-</div>
+</template>
 
 <!-- Bottom sheet (pattern details / custom / settings) -->
 <div class="sheet-wrap" id="sheetWrap" hidden>

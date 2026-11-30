@@ -10,7 +10,7 @@ const fmt = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}
 const num = d => String(Math.round(d * 100) / 100);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ease = t => 0.5 - Math.cos(Math.PI * t) / 2;
-const APP_VERSION = '1.0.1';               // keep in sync with android/app/build.gradle versionName
+const APP_VERSION = '1.1.0';               // keep in sync with android/app/build.gradle versionName
 const REPO = 'JackLongman12/breathe';      // GitHub repo that publishes releases
 
 // Local preferences only (stored on this device; nothing leaves it)
@@ -92,26 +92,57 @@ const TTS = NATIVE && Cap.Plugins && Cap.Plugins.TextToSpeech;
 const KeepAwakePlugin = NATIVE && Cap.Plugins && Cap.Plugins.KeepAwake;
 
 const Voice = {
-  list: [], auto: null, // list items: { name, lang, idx (native index) | v (web voice) }
+  // list items: { id (unique), label, lang, idx (native voice index) | v (web voice) }
+  list: [], auto: null,
+  REGIONS: { us: 'US', gb: 'UK', au: 'Australian', in: 'Indian' },
   async init() {
     if (TTS) {
       try {
         const { voices } = await TTS.getSupportedVoices();
-        this.list = voices.map((v, idx) => ({ name: v.name || v.voiceURI, lang: v.lang, idx })).filter(v => /^en/i.test(v.lang));
-        const score = v => (/en[-_]us/i.test(v.lang) ? 4 : /en[-_]gb/i.test(v.lang) ? 3 : 1) + (/local/i.test(v.name) ? 2 : 0) + (/-tpf-|-sfg-|-iob-/i.test(v.name) ? 1 : 0) - (/network/i.test(v.name) ? 1 : 0);
-        this.auto = [...this.list].sort((a, b) => score(b) - score(a))[0] || null;
+        this.list = this.nativeList(voices);
+        this.auto = this.list.find(v => /^en-us/i.test(v.lang)) || this.list[0] || null;
       } catch { /* engine not ready */ }
       return;
     }
     if (!('speechSynthesis' in window)) return;
     const pick = () => {
-      this.list = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)).map(v => ({ name: v.name, lang: v.lang, v }));
-      const score = x => (/google|natural|neural|premium|enhanced/i.test(x.name) ? 4 : 0) + (/en-us/i.test(x.lang) ? 2 : /en-gb/i.test(x.lang) ? 1 : 0) + (/female|aria|jenny|samantha|libby|serena/i.test(x.name) ? 1 : 0);
+      const seen = new Set();
+      this.list = speechSynthesis.getVoices()
+        .filter(v => /^en[-_](us|gb|au|in)/i.test(v.lang) && !seen.has(v.name) && seen.add(v.name))
+        .map(v => ({ id: v.name, label: v.name.replace(/^(Microsoft|Google)\s+/, ''), lang: v.lang, v }));
+      const score = x => (/google|natural|neural|premium|enhanced/i.test(x.id) ? 4 : 0) + (/en-us/i.test(x.lang) ? 2 : /en-gb/i.test(x.lang) ? 1 : 0);
       this.auto = [...this.list].sort((a, b) => score(b) - score(a))[0] || null;
     };
     pick(); speechSynthesis.onvoiceschanged = pick;
   },
-  chosen() { return this.list.find(v => v.name === S.voiceName) || this.auto; },
+  // Android engines (Google TTS) report many entries for the same voice: an offline "-local" and an
+  // online "-network" copy, plus generic "en-US-language" aliases. Keep one entry per real voice.
+  nativeList(voices) {
+    const byKey = new Map();
+    voices.forEach((v, idx) => {
+      const uri = String(v.voiceURI || '');
+      const m = uri.match(/^en-(us|gb|au|in)-x-([a-z0-9]+)(?:#[^-]*)?-(local|network)$/i);
+      if (!m) return;
+      const key = `${m[1]}-${m[2]}`.toLowerCase(), local = m[3].toLowerCase() === 'local';
+      const prev = byKey.get(key);
+      if (!prev || (local && !prev.local)) byKey.set(key, { id: uri, region: m[1].toLowerCase(), lang: v.lang, idx, local });
+    });
+    let out = [...byKey.values()];
+    if (!out.length) { // a non-Google engine: fall back to the English voices it reports, de-duplicated
+      const seen = new Set();
+      out = voices.map((v, idx) => ({ id: v.voiceURI, lang: v.lang, idx, region: (String(v.lang).split(/[-_]/)[1] || '').toLowerCase() }))
+        .filter(v => /^en/i.test(v.lang) && v.id && !seen.has(v.id) && seen.add(v.id));
+    }
+    const order = ['us', 'gb', 'au', 'in'];
+    const rank = r => { const i = order.indexOf(r); return i < 0 ? 99 : i; };
+    out.sort((a, b) => rank(a.region) - rank(b.region) || a.id.localeCompare(b.id));
+    const count = {};
+    return out.map(v => {
+      count[v.region] = (count[v.region] || 0) + 1;
+      return { ...v, label: `${this.REGIONS[v.region] || v.lang} · Voice ${count[v.region]}${v.local === false ? ' (online)' : ''}` };
+    });
+  },
+  chosen() { return this.list.find(v => v.id === S.voiceName) || this.auto; },
   say(text) {
     if (!S.voice || !text) return;
     const v = this.chosen();
@@ -141,17 +172,11 @@ async function keepAwake(on) {
 }
 document.addEventListener('visibilitychange', () => { if (Runner.active && document.visibilityState === 'visible') keepAwake(true); });
 
-/* ───────────── navigation ───────────── */
-$$('.tab').forEach(b => b.addEventListener('click', () => {
-  $$('.tab').forEach(t => t.classList.toggle('active', t === b));
-  $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + b.dataset.view));
-  window.scrollTo(0, 0);
-}));
-
 /* ───────────── sheet ───────────── */
 const sheetWrap = $('#sheetWrap'), sheet = $('#sheet');
-function openSheet(html, bind) { sheet.innerHTML = html; sheetWrap.hidden = false; sheet.scrollTop = 0; bind && bind(sheet); }
-function closeSheet() { sheetWrap.hidden = true; sheet.innerHTML = ''; }
+// While a sheet is open the page behind it is locked, so only the sheet scrolls.
+function openSheet(html, bind) { sheet.innerHTML = html; sheetWrap.hidden = false; sheet.scrollTop = 0; document.documentElement.classList.add('locked'); bind && bind(sheet); }
+function closeSheet() { sheetWrap.hidden = true; sheet.innerHTML = ''; document.documentElement.classList.remove('locked'); }
 sheetWrap.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(); });
 
 function segHTML(key, opts, val) {
@@ -167,26 +192,52 @@ function bindSeg(root, onPick) {
 const DURATIONS = [[1, '1m'], [3, '3m'], [5, '5m'], [10, '10m'], [15, '15m'], [20, '20m'], [0, '∞']];
 
 /* ───────────── library ───────────── */
+// Patterns are grouped into labelled sections; the chips filter to a single section.
+const CAT_INFO = {
+  calm: 'Settle stress and anxiety',
+  sleep: 'Wind down for bed',
+  focus: 'Stay steady and sharp',
+  energy: 'Wake up and energise',
+  pranayama: 'Classic yogic breathing',
+  health: 'Everyday breathing skills',
+  experimental: 'Rhythms built on φ, Fibonacci, π and primes',
+  custom: 'Set your own timing'
+};
+const CAT_COLOR = { calm: '#8fb0c4', sleep: '#a9a0c8', focus: '#c4b48f', energy: '#c99a7a', pranayama: '#b9a0b4', health: '#93b89e', experimental: '#bdb7a3', custom: '#8b9099' };
+const WIMHOF_TILE = { id: 'wimhof', name: 'Wim Hof Method', sub: 'Guided rounds + full guide', cat: 'energy' };
+const CUSTOM_TILE = { id: 'custom', name: 'Custom pattern', sub: 'Your own in · hold · out', cat: 'custom' };
+
 let curCat = 'all';
-function renderLibrary() {
-  $('#cats').innerHTML = CATEGORIES.map(c => `<button class="chip ${c.id === curCat ? 'active' : ''}" data-cat="${c.id}">${c.name}</button>`).join('');
-  const list = PATTERNS.filter(p => curCat === 'all' || p.cat === curCat);
-  let html = list.map(p => `
-    <button class="p-card" data-id="${p.id}" style="--c:${p.color}">
-      <span class="p-icon"></span>
-      <span><div class="p-name">${esc(p.name)}</div><div class="p-sub">${esc(p.sub)}</div><div class="p-short">${esc(p.short)}</div></span>
-      <span class="p-tag">${curCat === 'all' ? p.cat : ''}</span>
-    </button>`).join('');
-  if (curCat === 'all') html += `
-    <button class="p-card custom" data-id="custom"><span class="p-icon">+</span>
-      <span><div class="p-name">Custom pattern</div><div class="p-short">Set your own inhale, hold and exhale.</div></span><span></span></button>`;
-  $('#patternList').innerHTML = html;
+function tilesFor(cat) {
+  if (cat === 'custom') return [CUSTOM_TILE];
+  const list = PATTERNS.filter(p => p.cat === cat);
+  return cat === 'energy' ? [WIMHOF_TILE, ...list] : list;
 }
-$('#cats').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) { curCat = b.dataset.cat; renderLibrary(); } });
+function renderLibrary() {
+  const cats = [...CATEGORIES, { id: 'custom', name: 'Custom' }];
+  $('#cats').innerHTML = cats.map(c => `<button class="chip ${c.id === curCat ? 'active' : ''}" data-cat="${c.id}">${c.name}</button>`).join('');
+  const shown = cats.filter(c => c.id !== 'all' && (curCat === 'all' || c.id === curCat));
+  $('#patternList').innerHTML = shown.map(c => `
+    <section class="group" style="--c:${CAT_COLOR[c.id]}">
+      <div class="group-head"><h2>${c.name}</h2><span>${CAT_INFO[c.id] || ''}</span></div>
+      <div class="grid">${tilesFor(c.id).map(p => `
+        <button class="tile${p.id === 'custom' ? ' custom' : ''}${p.id === 'wimhof' ? ' featured' : ''}" data-id="${p.id}">
+          <span class="t-name">${esc(p.name)}</span>
+          <span class="t-sub">${esc(p.sub)}</span>
+        </button>`).join('')}</div>
+    </section>`).join('');
+}
+$('#cats').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  curCat = b.dataset.cat; renderLibrary(); window.scrollTo({ top: 0 });
+});
 $('#patternList').addEventListener('click', e => {
-  const b = e.target.closest('.p-card'); if (!b) return;
+  const b = e.target.closest('.tile'); if (!b) return;
   Sound.unlock();
-  if (b.dataset.id === 'custom') openCustom(); else openPattern(PATTERNS.find(p => p.id === b.dataset.id));
+  const id = b.dataset.id;
+  if (id === 'custom') openCustom();
+  else if (id === 'wimhof') openWimHof();
+  else openPattern(PATTERNS.find(p => p.id === id));
 });
 
 function phaseChips(phases) {
@@ -253,8 +304,8 @@ $('#openSettings').addEventListener('click', () => {
     ${sw('sounds', 'Breath sounds', 'Recorded inhale, exhale & singing bowl')}
     ${sw('voice', 'Voice guidance', NATIVE ? 'Uses your phone’s text-to-speech (Google TTS)' : 'Spoken cues from your device')}
     ${Voice.list.length ? `<div class="field"><span>Voice</span><select id="voiceSel" aria-label="Voice">
-      <option value="">Auto${Voice.auto ? ` (${esc(Voice.auto.name)})` : ''}</option>
-      ${Voice.list.map(v => `<option value="${esc(v.name)}" ${v.name === S.voiceName ? 'selected' : ''}>${esc(v.name)} · ${esc(v.lang)}</option>`).join('')}</select></div>` : ''}
+      <option value="">Auto${Voice.auto ? ` (${esc(Voice.auto.label)})` : ''}</option>
+      ${Voice.list.map(v => `<option value="${esc(v.id)}" ${v.id === S.voiceName ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select></div>` : ''}
     <div class="field" style="display:block"><span>Volume</span><input type="range" id="vol" min="0" max="1" step="0.05" value="${S.volume}" aria-label="Volume"></div>
     <div class="field"><span>Test</span><span><button class="btn ghost" id="tIn">Inhale</button> <button class="btn ghost" id="tOut">Exhale</button> <button class="btn ghost" id="tBell">Bell</button></span></div>
     ${NATIVE ? `<div class="field"><span>Version ${APP_VERSION}<br><small class="muted" id="updNote">Checked every time the app opens</small></span><button class="btn ghost" id="updCheck">Check now</button></div>` : ''}
@@ -444,16 +495,23 @@ function startPattern(p, minutes, tempo) {
 
 /* ───────────── Wim Hof ───────────── */
 const PACE = { slow: [2.1, 1.7], medium: [1.6, 1.3], fast: [1.15, 0.95] };
-function renderWHControls() {
-  $$('#view-wimhof .stepper').forEach(s => { $('output', s).textContent = WH[s.dataset.key] + (s.dataset.unit || ''); });
-  $$('#view-wimhof .seg button').forEach(b => b.classList.toggle('active', b.dataset.v === WH.pace));
+// Wim Hof opens as a sheet: session settings on top, the complete guide below.
+function openWimHof() {
+  openSheet($('#whTpl').innerHTML, root => {
+    const render = () => {
+      $$('.stepper', root).forEach(s => { $('output', s).textContent = WH[s.dataset.key] + (s.dataset.unit || ''); });
+      $$('.seg button', root).forEach(b => b.classList.toggle('active', b.dataset.v === WH.pace));
+    };
+    $$('.stepper', root).forEach(s => {
+      const [minus, plus] = $$('button', s);
+      const step = d => { WH[s.dataset.key] = clamp(WH[s.dataset.key] + d * +s.dataset.step, +s.dataset.min, +s.dataset.max); store.set('wh', WH); render(); };
+      minus.onclick = () => step(-1); plus.onclick = () => step(1);
+    });
+    bindSeg(root, (k, v) => { WH[k] = v; store.set('wh', WH); });
+    $('#whStart', root).onclick = () => { closeSheet(); startWimHof(); };
+    render();
+  });
 }
-$$('#view-wimhof .stepper').forEach(s => {
-  const [minus, plus] = $$('button', s);
-  const step = d => { WH[s.dataset.key] = clamp(WH[s.dataset.key] + d * +s.dataset.step, +s.dataset.min, +s.dataset.max); store.set('wh', WH); renderWHControls(); };
-  minus.onclick = () => step(-1); plus.onclick = () => step(1);
-});
-bindSeg($('#view-wimhof'), (k, v) => { WH[k] = v; store.set('wh', WH); });
 
 function* whGen(cfg, meta) {
   const [tin, tout] = PACE[cfg.pace];
@@ -495,7 +553,6 @@ function startWimHof() {
   };
   Runner.start('Wim Hof breathing', whGen(cfg, meta), meta);
 }
-$('#whStart').addEventListener('click', startWimHof);
 
 /* ───────────── auto update (Android app) ─────────────
  * Reads the public "latest release" of the GitHub repo. Nothing about the user is sent.
@@ -535,6 +592,6 @@ Sound.init(); Voice.init();
 // Check for updates every time the app is opened or brought back to the foreground (not mid-session)
 Updater.check();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !Runner.active) Updater.check(); });
-renderLibrary(); renderWHControls();
+renderLibrary();
 if (!NATIVE && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
